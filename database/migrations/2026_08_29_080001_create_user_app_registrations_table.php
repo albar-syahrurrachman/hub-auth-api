@@ -1,0 +1,37 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /**
+     * Run the migrations.
+     */
+    public function up(): void
+    {
+        Schema::create('user_app_registrations', function (Blueprint $table) {
+            $table->id();
+            $table->uuid('user_uuid');
+            $table->enum('app_code', ['trolia', 'cukon', 'dmove', 'boncengin']);
+            $table->timestamp('first_registered_at');
+            $table->timestamps();
+
+            $table->foreign('user_uuid')
+                ->references('uuid')
+                ->on('users')
+                ->cascadeOnDelete();
+
+            $table->unique(['user_uuid', 'app_code']);
+        });
+    }
+
+    /**
+     * Reverse the migrations.
+     */
+    public function down(): void
+    {
+        Schema::dropIfExists('user_app_registrations');
+    }
+};
