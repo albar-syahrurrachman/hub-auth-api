@@ -3,6 +3,10 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\EmailChangeOtp;
+use App\Models\EmailOtp;
+use App\Models\PhoneChangeOtp;
+use App\Models\PhoneOtp;
 use App\Models\User;
 use App\Models\UserAppRegistration;
 use App\Services\ContactChangeOtpService;
@@ -11,6 +15,7 @@ use App\Services\OtpService;
 use App\Services\ProfilePayload;
 use App\Services\WhatsAppNotifier;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
@@ -18,6 +23,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -1097,6 +1103,248 @@ class AuthController extends Controller
                 'message' => 'Terjadi kesalahan pada server',
             ], 500);
         }
+    }
+
+    public function logoutAll(Request $request)
+    {
+        try {
+            $request->user()->tokens()->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Berhasil keluar dari semua perangkat',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Auth logoutAll error: ' . $e->getMessage(), [
+                'exception' => $e,
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal keluar dari semua perangkat: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function logoutAllInternal(Request $request)
+    {
+        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
+
+        if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized internal call.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'uuid' => ['required', 'uuid'],
+        ]);
+
+        $user = User::where('uuid', $validated['uuid'])->first();
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User tidak ditemukan',
+            ], 404);
+        }
+
+        $user->tokens()->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Seluruh sesi perangkat user berhasil dicabut.',
+        ]);
+    }
+
+    public function createSsoTicket(Request $request)
+    {
+        $user = $request->user();
+        $ticket = Str::random(64);
+        $payload = [
+            'uuid' => (string) $user->uuid,
+            'email' => (string) $user->email,
+            'phone' => (string) $user->phone,
+            'name' => (string) $user->name,
+            'created_at' => now()->timestamp,
+        ];
+
+        Cache::put('sso_ticket:' . $ticket, $payload, now()->addSeconds(120));
+
+        return response()->json([
+            'success' => true,
+            'ticket' => $ticket,
+            'expires_in' => 120,
+            'message' => 'Tiket SSO berhasil dibuat',
+        ]);
+    }
+
+    public function createSsoTicketInternal(Request $request)
+    {
+        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
+
+        if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized internal call.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'uuid' => ['required', 'uuid'],
+        ]);
+
+        $user = User::where('uuid', $validated['uuid'])->first();
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User tidak ditemukan',
+            ], 404);
+        }
+
+        $ticket = Str::random(64);
+        $payload = [
+            'uuid' => (string) $user->uuid,
+            'email' => (string) $user->email,
+            'phone' => (string) $user->phone,
+            'name' => (string) $user->name,
+            'created_at' => now()->timestamp,
+        ];
+
+        Cache::put('sso_ticket:' . $ticket, $payload, now()->addSeconds(120));
+
+        return response()->json([
+            'success' => true,
+            'ticket' => $ticket,
+            'expires_in' => 120,
+            'message' => 'Tiket SSO berhasil dibuat',
+        ]);
+    }
+
+    public function validateSsoTicketInternal(Request $request)
+    {
+        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
+
+        if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unauthorized internal call.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ticket' => ['required', 'string'],
+        ]);
+        $ticket = $validated['ticket'];
+        $payload = Cache::pull('sso_ticket:' . $ticket);
+
+        if (! $payload) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Tiket SSO tidak valid atau sudah kedaluwarsa.',
+            ], 422);
+        }
+
+        $user = User::where('uuid', $payload['uuid'])->first();
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'User pemilik tiket SSO tidak ditemukan.',
+            ], 404);
+        }
+
+        $hubToken = $user->createToken('hub-sso-token')->plainTextToken;
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Tiket SSO valid.',
+            'token' => $hubToken,
+            'user' => [
+                'uuid' => (string) $user->uuid,
+                'name' => (string) $user->name,
+                'email' => (string) $user->email,
+                'phone' => (string) $user->phone,
+                'avatar' => $user->avatar,
+                'avatar_url' => $user->avatar_url,
+            ],
+        ]);
+    }
+
+    public function deleteAccount(Request $request)
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        $user = $request->user();
+
+        if (! Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kata sandi yang Anda masukkan salah.',
+            ], 422);
+        }
+
+        $this->purgeUserData($user);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Akun Anda telah berhasil dihapus secara permanen.',
+        ]);
+    }
+
+    public function deleteAccountInternal(Request $request)
+    {
+        $validated = $request->validate([
+            'uuid' => ['required', 'string'],
+            'password' => ['nullable', 'string'],
+        ]);
+
+        $user = User::where('uuid', $validated['uuid'])->first();
+
+        if (! $user) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Pengguna tidak ditemukan di Hub Auth.',
+            ], 404);
+        }
+
+        if ($request->filled('password') && ! Hash::check($validated['password'], $user->password)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kata sandi yang Anda masukkan salah.',
+            ], 422);
+        }
+
+        $this->purgeUserData($user);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Akun berhasil dihapus dari sistem terpusat.',
+        ]);
+    }
+
+    private function purgeUserData(User $user): void
+    {
+        if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
+            Storage::disk('public')->delete($user->avatar);
+        }
+
+        if ($user->email) {
+            EmailOtp::where('email', $user->email)->delete();
+            EmailChangeOtp::where('user_uuid', $user->uuid)->delete();
+        }
+
+        if ($user->phone) {
+            PhoneOtp::where('phone', $user->phone)->delete();
+            PhoneChangeOtp::where('user_uuid', $user->uuid)->delete();
+        }
+
+        $user->tokens()->delete();
+        $user->delete();
     }
 
     public function forgotPasswordEmail(Request $request, EmailOtpService $emailOtpService)

@@ -25,11 +25,20 @@ Route::prefix('v1')->group(function () {
     Route::middleware('internal.secret')->post('/internal/confirm-email-change', [AuthController::class, 'confirmEmailChangeInternal']);
     Route::middleware('internal.secret')->post('/internal/request-phone-change', [AuthController::class, 'requestPhoneChangeInternal']);
     Route::middleware('internal.secret')->post('/internal/confirm-phone-change', [AuthController::class, 'confirmPhoneChangeInternal']);
+    Route::middleware('internal.secret')->post('/internal/delete-account', [AuthController::class, 'deleteAccountInternal']);
+    Route::prefix('internal')->group(function () {
+        Route::post('/logout-all', [AuthController::class, 'logoutAllInternal']);
+        Route::post('/sso/create-ticket', [AuthController::class, 'createSsoTicketInternal']);
+        Route::post('/sso/validate-ticket', [AuthController::class, 'validateSsoTicketInternal']);
+    });
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::get('/me', [AuthController::class, 'me']);
         Route::get('/customer/profile', [AuthController::class, 'me']);
         Route::post('/change-password', [AuthController::class, 'changePassword']); // <-- TAMBAHKAN BARIS INI
         Route::post('/logout', [AuthController::class, 'logout']);
+        Route::post('/logout-all', [AuthController::class, 'logoutAll']);
+        Route::post('/delete-account', [AuthController::class, 'deleteAccount']);
+        Route::post('/sso/create-ticket', [AuthController::class, 'createSsoTicket']);
     });
 });
