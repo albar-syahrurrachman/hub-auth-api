@@ -131,10 +131,17 @@ class AuthController extends Controller
                 ->orWhere('phone', $phone)
                 ->first();
 
-            if (! $user || ! Hash::check($request->password, $user->password)) {
+            if (! $user) {
                 return response()->json([
                     'success' => false,
-                    'message' => 'Email/No HP atau password salah',
+                    'message' => 'Email atau nomor HP belum terdaftar',
+                ], 404);
+            }
+
+            if (! Hash::check($request->password, $user->password)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Kata sandi yang Anda masukkan salah',
                 ], 401);
             }
 
