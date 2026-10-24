@@ -18,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
@@ -1128,7 +1129,13 @@ class AuthController extends Controller
 
     public function logoutAllInternal(Request $request)
     {
-        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $configuredSecret = (string) (
+            config('services.internal_secret')
+            ?: config('services.hub_auth.internal_secret')
+            ?: config('app.internal_secret')
+            ?: env('HUB_AUTH_INTERNAL_SECRET')
+            ?: env('INTERNAL_API_SECRET', '')
+        );
         $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
 
         if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
@@ -1182,7 +1189,13 @@ class AuthController extends Controller
 
     public function createSsoTicketInternal(Request $request)
     {
-        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $configuredSecret = (string) (
+            config('services.internal_secret')
+            ?: config('services.hub_auth.internal_secret')
+            ?: config('app.internal_secret')
+            ?: env('HUB_AUTH_INTERNAL_SECRET')
+            ?: env('INTERNAL_API_SECRET', '')
+        );
         $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
 
         if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
@@ -1225,7 +1238,13 @@ class AuthController extends Controller
 
     public function validateSsoTicketInternal(Request $request)
     {
-        $configuredSecret = (string) config('services.hub_auth.internal_secret', config('app.internal_secret', env('INTERNAL_API_SECRET', '')));
+        $configuredSecret = (string) (
+            config('services.internal_secret')
+            ?: config('services.hub_auth.internal_secret')
+            ?: config('app.internal_secret')
+            ?: env('HUB_AUTH_INTERNAL_SECRET')
+            ?: env('INTERNAL_API_SECRET', '')
+        );
         $providedSecret = (string) ($request->header('X-Internal-Secret') ?: $request->input('secret', ''));
 
         if ($configuredSecret === '' || ! hash_equals($configuredSecret, $providedSecret)) {
@@ -1329,6 +1348,9 @@ class AuthController extends Controller
 
     private function purgeUserData(User $user): void
     {
+        $uuid = (string) $user->uuid;
+        $this->cascadePurgeToEcosystem($uuid);
+
         if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
             Storage::disk('public')->delete($user->avatar);
         }
@@ -1345,6 +1367,47 @@ class AuthController extends Controller
 
         $user->tokens()->delete();
         $user->delete();
+    }
+
+    private function cascadePurgeToEcosystem(string $uuid): void
+    {
+        $secret = (string) (
+            config('services.internal_secret')
+            ?: config('services.hub_auth.internal_secret')
+            ?: config('app.internal_secret')
+            ?: env('HUB_AUTH_INTERNAL_SECRET')
+            ?: env('INTERNAL_API_SECRET', '')
+        );
+
+        $troliaBase = rtrim(config('services.apps.trolia.url', env('TROLIA_BASE_URL', 'https://trolia.coglinetech.com')), '/');
+        $cukonBase = rtrim(config('services.apps.cukon.url', env('CUKON_BASE_URL', 'https://cukon.cgn.my.id')), '/');
+
+        $targets = [
+            'trolia' => $troliaBase . '/api/internal/purge-user',
+            'cukon' => $cukonBase . '/api/v1/internal/purge-user',
+        ];
+
+        foreach ($targets as $app => $url) {
+            try {
+                $response = Http::timeout(5)
+                    ->withHeaders(['X-Internal-Secret' => $secret])
+                    ->post($url, ['uuid' => $uuid]);
+
+                if (! $response->successful()) {
+                    Log::warning('Ecosystem account purge request failed.', [
+                        'app' => $app,
+                        'uuid' => $uuid,
+                        'status' => $response->status(),
+                    ]);
+                }
+            } catch (\Throwable $e) {
+                Log::warning('Ecosystem account purge request failed.', [
+                    'app' => $app,
+                    'uuid' => $uuid,
+                    'exception' => $e,
+                ]);
+            }
+        }
     }
 
     public function forgotPasswordEmail(Request $request, EmailOtpService $emailOtpService)

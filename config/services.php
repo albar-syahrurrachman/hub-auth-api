@@ -37,6 +37,15 @@ return [
 
     'internal_secret' => env('HUB_AUTH_INTERNAL_SECRET'),
 
+    'apps' => [
+        'trolia' => [
+            'url' => env('TROLIA_BASE_URL', 'https://trolia.coglinetech.com'),
+        ],
+        'cukon' => [
+            'url' => env('CUKON_BASE_URL', 'https://cukon.cgn.my.id'),
+        ],
+    ],
+
     'fonnte' => [
         'token' => env('FONNTE_TOKEN'),
     ],
