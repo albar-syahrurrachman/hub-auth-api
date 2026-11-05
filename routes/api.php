@@ -19,6 +19,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware('internal.secret')->post('/internal/register-existing', [AuthController::class, 'registerExisting']);
     Route::middleware('internal.secret')->get('/internal/users/{uuid}', [AuthController::class, 'showInternal']);
     Route::middleware('internal.secret')->post('/internal/update-profile', [AuthController::class, 'updateProfileInternal']);
+    Route::middleware('internal.secret')->post('/internal/update-password', [AuthController::class, 'updatePasswordInternal']);
     Route::middleware('internal.secret')->post('/internal/update-avatar', [AuthController::class, 'updateAvatarInternal']);
     Route::middleware('internal.secret')->post('/internal/update-email', [AuthController::class, 'updateEmailInternal']);
     Route::middleware('internal.secret')->post('/internal/request-email-change', [AuthController::class, 'requestEmailChangeInternal']);

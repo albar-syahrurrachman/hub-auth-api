@@ -288,6 +288,8 @@ class AuthController extends Controller
             $validator = Validator::make($request->all(), [
                 'user_uuid' => ['required', 'string', 'exists:users,uuid'],
                 'name' => ['sometimes', 'required', 'string', 'max:255'],
+                'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($request->user_uuid, 'uuid')],
+                'phone' => ['sometimes', 'required', 'string', 'max:50'],
                 'tanggal_lahir' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
                 'date_of_birth' => ['sometimes', 'nullable', 'date', 'before_or_equal:today'],
                 'jenis_kelamin' => $genderRule,
@@ -334,6 +336,13 @@ class AuthController extends Controller
                 $updates[$inputName] = $validated[$inputName];
             }
 
+            if (array_key_exists('email', $validated) && filled($validated['email'])) {
+                $user->email = $validated['email'];
+            }
+            if (array_key_exists('phone', $validated) && filled($validated['phone'])) {
+                $user->phone = User::normalizePhone((string) $validated['phone']);
+            }
+
             $user->fill($updates);
             $user->save();
             $user->refresh();
@@ -352,6 +361,48 @@ class AuthController extends Controller
             return response()->json([
                 'success' => false,
                 'message' => 'Terjadi kesalahan pada server',
+            ], 500);
+        }
+    }
+
+    public function updatePasswordInternal(Request $request)
+    {
+        try {
+            $validator = Validator::make($request->all(), [
+                'user_uuid' => ['required', 'string', 'exists:users,uuid'],
+                'password' => ['required', 'string', 'min:6'],
+            ], [
+                'user_uuid.required' => 'User UUID wajib diisi',
+                'user_uuid.exists' => 'User tidak ditemukan',
+                'password.required' => 'Password baru wajib diisi',
+                'password.min' => 'Password minimal 6 karakter',
+            ]);
+
+            if ($validator->fails()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $validator->errors()->first(),
+                ], 422);
+            }
+
+            $user = User::where('uuid', $request->user_uuid)->firstOrFail();
+            $user->password = Hash::make($request->password);
+            $user->save();
+            $user->tokens()->delete();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Password berhasil diperbarui di Hub Auth.',
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('updatePasswordInternal error: ' . $e->getMessage(), [
+                'exception' => $e,
+                'request' => $request->except(['password']),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal memperbarui password di Hub Auth.',
             ], 500);
         }
     }
