@@ -1,58 +1,156 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
-
 <p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
+  <img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="220" alt="Laravel Architecture">
 </p>
 
-## About Laravel
+<p align="center">
+  <img src="https://img.shields.io/badge/Architecture-Central%20Identity%20Provider%20(IdP)-1D4ED8?style=flat-square" alt="IdP Architecture">
+  <img src="https://img.shields.io/badge/SSO-Ticket%20Exchange%20Gateway-047857?style=flat-square" alt="SSO Gateway">
+  <img src="https://img.shields.io/badge/OTP%20Engine-WhatsApp%20%7C%20SMTP%20Email-B45309?style=flat-square" alt="OTP Engine">
+  <img src="https://img.shields.io/badge/Protection-Zero--Trust%20Internal%20Secret-BE123C?style=flat-square" alt="Zero-Trust Protection">
+</p>
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+# Hub Auth API
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+**Hub Auth API** adalah infrastruktur layanan autentikasi terpusat (*Central Authentication Service*) dan gerbang *Single Sign-On* (SSO) tingkat enterprise yang menjadi tulang punggung identitas digital bagi seluruh ekosistem aplikasi perusahaan (seperti Cukon, Trolia, dan layanan internal lainnya).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Sistem ini memastikan bahwa satu identitas pengguna dapat digunakan secara aman, konsisten, dan terfederasi ke berbagai platform tanpa redundansi basis data otentikasi.
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Arsitektur & Peran Ekosistem
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Hub Auth bertindak sebagai *Federated Identity Provider* (IdP) dengan model interkoneksi:
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
-
-```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+```text
+               ┌───────────────────────────────┐
+               │         HUB AUTH API          │
+               │   (Central Identity & SSO)    │
+               └──┬─────────────────────────┬──┘
+                  │                         │
+      (SSO / REST / Webhook)    (SSO / REST / Webhook)
+                  │                         │
+                  ▼                         ▼
+      ┌───────────────────────┐ ┌───────────────────────┐
+      │         CUKON         │ │        TROLIA         │
+      │  (On-Demand Grooming) │ │  (Smart Canteen App)  │
+      └───────────────────────┘ └───────────────────────┘
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+---
 
-## Contributing
+## Fitur & Spesifikasi Teknis Enterprise
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+- **Single Sign-On (SSO) Ticket Gateway**:
+  Mekanisme pertukaran tiket otentikasi sementara (*short-lived cryptographic ticket*) yang memungkinkan pengguna berpindah aplikasi tanpa harus memasukkan kredensial berulang kali.
+- **Federasi Akun Multi-Aplikasi (`UserAppRegistration`)**:
+  Pencatatan dan pemetaan status registrasi pengguna ke masing-masing aplikasi klien secara otomatis saat login pertama kali, memungkinkan audit akses per ekosistem produk.
+- **Dual OTP Verification Engine (WhatsApp & Email)**:
+  Layanan pengiriman One-Time Password (OTP) multi-kanal menggunakan integrasi **Fonnte WhatsApp API Gateway** dan **SMTP Mailer** untuk pendaftaran, lupa password, serta validasi pergantian kontak sensitif.
+- **Normalisasi Nomor Kontak Nasional & Internasional (`NormalizeUserPhones`)**:
+  Perintah konsol dan filter otomatis untuk menstandarkan format nomor ponsel ke standar telekomunikasi resmi (menangani awalan `08`, `628`, dan standar E.164) untuk mencegah akun ganda.
+- **Jalur Komunikasi Aman Antar-Microservice (`X-Internal-Secret`)**:
+  Middleware verifikasi tanda tangan rahasia untuk memfasilitasi sinkronisasi profil, penonaktifan akun, dan reset sandi langsung dari server backend klien secara *machine-to-machine*.
+- **Pencabutan Sesi Lintas Perangkat (Fleet-Wide Session Revocation)**:
+  Fitur pemutusan sesi secara instan, baik untuk sesi saat ini maupun seluruh sesi yang terdaftar (`logout-all`), jika terdeteksi anomali keamanan pada akun.
+- **Anti Brute-Force & Rate Limiting**:
+  Pembatasan frekuensi percobaan otentikasi bertingkat untuk mencegah serangan penyerangan kata sandi dan pembajakan OTP.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Struktur Direktori
 
-## Security Vulnerabilities
+```text
+hub-auth-api/
+├── app/
+│   ├── Console/Commands/   # Routine maintenance (Normalisasi nomor telepon, session cleanup)
+│   ├── Http/Controllers/   # Controller endpoint API v1 (Login, Register, SSO, OTP, Me)
+│   ├── Http/Middleware/    # Middleware pengaman (VerifyInternalSecret, Sanctum, Throttle)
+│   ├── Models/             # Model data (User, UserAppRegistration, EmailOtp, PhoneOtp)
+│   └── Services/           # Modul bisnis (OtpService, WhatsAppNotifier, FonnteGateway, ProfilePayload)
+├── bootstrap/              # Inisialisasi engine framework Laravel
+├── config/                 # Konfigurasi keamanan, waktu kadaluarsa OTP, mailer, dan basis data
+├── database/migrations/    # Skema tabel identitas, registrasi aplikasi, dan tiket sesi
+├── routes/api.php          # Definisi endpoint publik v1 dan rute internal private
+└── README.md
+```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+---
 
-## License
+## Panduan Instalasi & Menjalankan Server
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+### Prasyarat
+
+- PHP >= 8.2 dengan ekstensi `curl`, `mbstring`, `openssl`, `pdo_mysql`.
+- Composer package manager.
+- MySQL atau PostgreSQL Server.
+
+### Langkah Setup
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate --seed
+php artisan serve
+```
+
+Server autentikasi akan aktif pada `http://127.0.0.1:8000`.
+
+---
+
+## Dokumentasi Endpoint Utama (API v1)
+
+### 1. Jalur Publik & Klien
+
+| Metode | Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/register` | Pendaftaran akun pengguna baru ke ekosistem terpusat |
+| `POST` | `/api/v1/login` | Autentikasi kredensial & penerbitan bearer token Sanctum |
+| `POST` | `/api/v1/sso/create-ticket` | Penerbitan tiket Single Sign-On sementara |
+| `POST` | `/api/v1/forgot-password/phone` | Pengiriman OTP pemulihan kata sandi via WhatsApp |
+| `POST` | `/api/v1/forgot-password/email` | Pengiriman OTP pemulihan kata sandi via Email |
+| `POST` | `/api/v1/verify-otp` | Validasi kode OTP yang diinputkan pengguna |
+| `POST` | `/api/v1/reset-password/phone` | Penetapan kata sandi baru pasca-validasi OTP |
+
+### 2. Jalur Terautentikasi (Bearer Token)
+
+| Metode | Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| `GET` | `/api/v1/me` | Mengambil detail profil dan aplikasi terdaftar |
+| `POST` | `/api/v1/change-password` | Pembaruan kata sandi pengguna secara mandiri |
+| `POST` | `/api/v1/logout` | Menghapus token sesi pada perangkat saat ini |
+| `POST` | `/api/v1/logout-all` | Membatalkan seluruh token sesi di semua perangkat |
+
+### 3. Jalur Internal Microservice (Header: `X-Internal-Secret`)
+
+| Metode | Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/internal/register-existing` | Pendaftaran identitas yang berasal dari migrasi sistem |
+| `POST` | `/api/v1/internal/update-profile` | Sinkronisasi perubahan nama/data profil antar-server |
+| `POST` | `/api/v1/internal/update-password` | Sinkronisasi pembaruan kata sandi dari backend klien |
+| `POST` | `/api/v1/internal/sso/validate-ticket` | Verifikasi validitas tiket SSO dari aplikasi klien |
+| `POST` | `/api/v1/internal/delete-account` | Penonaktifan dan penghapusan identitas terpusat |
+
+---
+
+## Standar Keamanan & Kerahasiaan Lingkungan
+
+1. **Zero Exposure Policy**: Nilai `INTERNAL_SECRET_KEY`, kredensial WhatsApp Gateway, SMTP password, dan kredensial database **tidak boleh** disimpan di dalam version control publik.
+2. **Kriptografi Teruji**: Penyimpanan kata sandi wajib menggunakan algoritma satu arah berstandar industri (bcrypt/Argon2id).
+3. **Isolasi Lingkungan**: Server produksi harus menerapkan pembatasan firewall (IP whitelisting) untuk endpoint `/api/v1/internal/*` sehingga hanya dapat diakses oleh server aplikasi resmi.
+
+---
+
+## Tim Infrastruktur & Keamanan Informasi
+
+Untuk kebutuhan koordinasi teknis, integrasi sistem baru, atau rotasi kredensial internal:
+
+- **Divisi Infrastruktur & Keamanan**: [support@cgn.my.id](mailto:support@cgn.my.id)
+- **Koordinator Rekayasa Perangkat Lunak**: [albars2020@gmail.com](mailto:albars2020@gmail.com) | [+62 819-9060-8817](https://wa.me/6281990608817)
+
+---
+
+## Hak Cipta & Kepemilikan
+
+© 2026 Cogline Tech Infrastructure. All rights reserved.  
+Seluruh spesifikasi, skema keamanan, dan kode program ini merupakan aset berharga perusahaan dan tidak diperkenankan untuk disebarluaskan tanpa izin tertulis.
