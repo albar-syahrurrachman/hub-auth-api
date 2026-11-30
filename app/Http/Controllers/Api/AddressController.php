@@ -240,15 +240,19 @@ class AddressController extends Controller
     {
         $rules = [
             'label' => ['sometimes', 'nullable', 'string', 'max:100'],
-            'address_text' => [$isUpdate ? 'sometimes' : 'required_without_all:alamat_lengkap,detail', 'string'],
-            'alamat_lengkap' => ['sometimes', 'string'],
-            'detail' => ['sometimes', 'string'],
+            'address_text' => [$isUpdate ? 'sometimes' : 'required_without_all:alamat_lengkap,detail,full_address', 'string'],
+            'alamat_lengkap' => ['sometimes', 'nullable', 'string'],
+            'detail' => ['sometimes', 'nullable', 'string'],
+            'full_address' => ['sometimes', 'nullable', 'string'],
             'benchmark' => ['sometimes', 'nullable', 'string', 'max:255'],
             'patokan' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'landmark' => ['sometimes', 'nullable', 'string', 'max:255'],
             'recipient_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'nama_penerima' => ['sometimes', 'nullable', 'string', 'max:255'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:50'],
             'nomor_telepon' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'nomor_whatsapp' => ['sometimes', 'nullable', 'string', 'max:50'],
+            'recipient_phone' => ['sometimes', 'nullable', 'string', 'max:50'],
             'latitude' => ['sometimes', 'nullable', 'numeric'],
             'lat' => ['sometimes', 'nullable', 'numeric'],
             'longitude' => ['sometimes', 'nullable', 'numeric'],
@@ -261,16 +265,20 @@ class AddressController extends Controller
 
         $addressText = $request->input('address_text')
             ?? $request->input('alamat_lengkap')
-            ?? $request->input('detail');
+            ?? $request->input('detail')
+            ?? $request->input('full_address');
 
         $benchmark = $request->input('benchmark')
-            ?? $request->input('patokan');
+            ?? $request->input('patokan')
+            ?? $request->input('landmark');
 
         $recipientName = $request->input('recipient_name')
             ?? $request->input('nama_penerima')
             ?? $user->name;
 
-        $phone = $request->input('phone')
+        $phone = $request->input('recipient_phone')
+            ?? $request->input('nomor_whatsapp')
+            ?? $request->input('phone')
             ?? $request->input('nomor_telepon')
             ?? $user->phone;
 

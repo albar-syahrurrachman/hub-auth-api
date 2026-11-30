@@ -74,11 +74,14 @@ class UserAddress extends Model
             'lat' => $this->latitude,
             'lng' => $this->longitude,
             'detail' => $this->address_text,
+            'landmark' => $this->benchmark,
 
             // Trolia aliases
             'nama_penerima' => $this->recipient_name,
             'nomor_telepon' => $this->phone,
+            'nomor_whatsapp' => $this->phone,
             'alamat_lengkap' => $this->address_text,
+            'full_address' => $this->address_text,
             'patokan' => $this->benchmark,
             'is_utama' => (bool) $this->is_primary,
 
