@@ -136,4 +136,8 @@ class User extends Authenticatable
         return $this->hasMany(UserAppRegistration::class, 'user_uuid', 'uuid');
     }
 
+    public function addresses(): HasMany
+    {
+        return $this->hasMany(UserAddress::class, 'user_id');
+    }
 }
