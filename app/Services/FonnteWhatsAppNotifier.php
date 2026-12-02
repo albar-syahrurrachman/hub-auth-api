@@ -17,6 +17,27 @@ class FonnteWhatsAppNotifier implements WhatsAppNotifier
         };
 
         try {
+            $gatewayUrl = rtrim((string) config('services.wa_gateway.url'), '/');
+            if ($gatewayUrl !== '') {
+                $response = Http::timeout(15)->withHeaders([
+                    'X-API-Key' => (string) config('services.wa_gateway.api_key'),
+                ])->post($gatewayUrl . '/api/send', [
+                    'target' => $phone,
+                    'message' => $message,
+                    'session' => (string) config('services.wa_gateway.session', 'main'),
+                    'project' => 'Hub Auth Ecosystem',
+                ]);
+
+                if (! $response->successful() || ($response->json('success') !== true && $response->json('status') !== true)) {
+                    Log::error('Cogline WA Gateway send OTP failed.', [
+                        'phone' => $phone,
+                        'status' => $response->status(),
+                        'body' => $response->body(),
+                    ]);
+                }
+                return;
+            }
+
             $response = Http::withHeaders([
                 'Authorization' => config('services.fonnte.token'),
             ])->asForm()->post('https://api.fonnte.com/send', [

@@ -50,4 +50,10 @@ return [
         'token' => env('FONNTE_TOKEN'),
     ],
 
+    'wa_gateway' => [
+        'url' => env('WA_GATEWAY_URL'),
+        'api_key' => env('WA_GATEWAY_API_KEY'),
+        'session' => env('WA_GATEWAY_SESSION', 'main'),
+    ],
+
 ];
